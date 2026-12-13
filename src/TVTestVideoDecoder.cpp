@@ -277,7 +277,10 @@ HRESULT CTVTestVideoDecoder::InitDecode(bool fPutSequenceHeader)
 	}
 
 	m_pDecoder->SetNumThreads(m_NumThreads);
-	m_pDecoder->Open();
+	if (!m_pDecoder->Open()) {
+		m_fReInitDecoder = true;
+		return E_OUTOFMEMORY;
+	}
 
 #if 0
 	if (fPutSequenceHeader) {
@@ -1243,7 +1246,10 @@ HRESULT CTVTestVideoDecoder::StartStreaming()
 {
 	DBG_TRACE(TEXT("StartStreaming()"));
 
-	InitDecode(true);
+	const HRESULT hr = InitDecode(true);
+	if (FAILED(hr)) {
+		return hr;
+	}
 
 	return __super::StartStreaming();
 }
