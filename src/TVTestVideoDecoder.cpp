@@ -1140,7 +1140,11 @@ HRESULT CTVTestVideoDecoder::SetupOutputFrameBuffer(
 
 HRESULT CTVTestVideoDecoder::CheckInputType(const CMediaType *mtIn)
 {
-	if (IsMpeg2VideoInfo(mtIn)) {
+	CheckPointer(mtIn, E_POINTER);
+	if (mtIn->formattype == FORMAT_MPEG2_VIDEO) {
+		if (!IsMpeg2VideoInfo(mtIn)) {
+			return VFW_E_TYPE_NOT_ACCEPTED;
+		}
 		const MPEG2VIDEOINFO *pmp2vi = (const MPEG2VIDEOINFO*)mtIn->pbFormat;
 
 		if (pmp2vi->cbSequenceHeader >= 4) {
