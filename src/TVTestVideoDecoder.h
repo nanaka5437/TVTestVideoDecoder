@@ -210,7 +210,7 @@ private:
 	HRESULT Deliver(IMediaSample *pOutSample, CFrameBuffer *pFrameBuffer);
 	HRESULT SetupOutputFrameBuffer(CFrameBuffer *pFrameBuffer, IMediaSample *pSample, CDeinterlacer *pDeinterlacer);
 	void SetFrameStatus();
-	void SetTypeSpecificFlags(IMediaSample *pSample);
+	void SetTypeSpecificFlags(IMediaSample *pSample, uint32_t FrameFlags);
 	HRESULT InitDecode(bool fPutSequenceHeader);
 	HRESULT FlushFrameQueue();
 	void ClearFrameQueue();
