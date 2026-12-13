@@ -79,7 +79,9 @@ STDMETHODIMP CTVTestVideoFrameDecoder::Open(REFGUID VideoSubtype)
 	}
 
 	m_pDecoder->SetNumThreads(m_NumThreads);
-	m_pDecoder->Open();
+	if (!m_pDecoder->Open()) {
+		return E_OUTOFMEMORY;
+	}
 
 	m_fWaitForKeyFrame = m_fEnableWaitForKeyFrame;
 
