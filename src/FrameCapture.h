@@ -42,5 +42,6 @@ private:
 	GUID m_FrameCaptureSubtype;
 	YUVToRGBConverter m_YUVToRGBConverter;
 	uint8_t m_MatrixCoefficients;
+	CFrameBuffer m_I420FrameBuffer;
 	CFrameBuffer m_RGBFrameBuffer;
 };

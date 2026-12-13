@@ -63,7 +63,7 @@ bool CFrameCapture::IsEnabled() const
 
 bool CFrameCapture::IsCaptureSubtypeSupported(REFGUID SrcSubtype, REFGUID DstSubtype) const
 {
-	return (SrcSubtype == MEDIASUBTYPE_I420 || SrcSubtype == MEDIASUBTYPE_IYUV)
+	return (SrcSubtype == MEDIASUBTYPE_I420 || SrcSubtype == MEDIASUBTYPE_IYUV || SrcSubtype == MEDIASUBTYPE_NV12)
 		&& (DstSubtype == MEDIASUBTYPE_I420 || DstSubtype == MEDIASUBTYPE_IYUV
 			|| DstSubtype == MEDIASUBTYPE_RGB24 || DstSubtype == MEDIASUBTYPE_RGB32);
 }
@@ -78,7 +78,16 @@ HRESULT CFrameCapture::FrameCaptureCallback(const CMpeg2Decoder *pDecoder, const
 		return E_POINTER;
 	}
 
-	if (pFrameBuffer->m_Subtype != MEDIASUBTYPE_I420 && pFrameBuffer->m_Subtype != MEDIASUBTYPE_IYUV) {
+	if (pFrameBuffer->m_Subtype == MEDIASUBTYPE_NV12) {
+		if (!m_I420FrameBuffer.Allocate(pFrameBuffer->m_Width, pFrameBuffer->m_Height)) {
+			return E_OUTOFMEMORY;
+		}
+		if (!m_I420FrameBuffer.CopyPixelsFrom(pFrameBuffer)) {
+			return E_FAIL;
+		}
+		m_I420FrameBuffer.CopyAttributesFrom(pFrameBuffer);
+		pFrameBuffer = &m_I420FrameBuffer;
+	} else if (pFrameBuffer->m_Subtype != MEDIASUBTYPE_I420 && pFrameBuffer->m_Subtype != MEDIASUBTYPE_IYUV) {
 		return E_UNEXPECTED;
 	}
 
