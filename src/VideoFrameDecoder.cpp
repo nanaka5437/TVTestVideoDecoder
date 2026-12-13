@@ -290,6 +290,9 @@ HRESULT CTVTestVideoFrameDecoder::OutFrame(CFrameBuffer *pFrameBuffer)
 		return E_UNEXPECTED;
 	}
 
+	// Limit the source view to the cropped output, keeping the decoded pitches.
+	SrcBuffer.m_Height = pFrameBuffer->m_Height;
+
 	CDeinterlacer *pDeinterlacer = m_Deinterlacers[pFrameBuffer->m_Deinterlace];
 	const bool fTopFieldFirst = !!(pFrameBuffer->m_Flags & FRAME_FLAG_TOP_FIELD_FIRST);
 	CDeinterlacer::FrameStatus FrameStatus;
