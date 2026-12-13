@@ -278,7 +278,7 @@ HRESULT CTVTestVideoDecoder::InitDecode(bool fPutSequenceHeader)
 
 	m_pDecoder->SetNumThreads(m_NumThreads);
 	if (!m_pDecoder->Open()) {
-		m_fReInitDecoder = true;
+		// Transform retries InitDecode while the decoder is not open.
 		return E_OUTOFMEMORY;
 	}
 
@@ -613,7 +613,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 {
 	HRESULT hr;
 
-	if (!m_pDecoder || m_fReInitDecoder || pIn->IsDiscontinuity() == S_OK) {
+	if (!m_pDecoder || !m_pDecoder->IsOpen() || m_fReInitDecoder || pIn->IsDiscontinuity() == S_OK) {
 		hr = InitDecode(false);
 		if (FAILED(hr)) {
 			return hr;
@@ -717,6 +717,10 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 						Height = 1080;
 					}
 					if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
+						if (Width <= 0 || Height <= 0 || (Width & 1) || (Height & 1)) {
+							DBG_ERROR(TEXT("Unsupported frame size %d x %d"), Width, Height);
+							return VFW_E_INVALIDMEDIATYPE;
+						}
 						if (!m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420)) {
 							return E_OUTOFMEMORY;
 						}

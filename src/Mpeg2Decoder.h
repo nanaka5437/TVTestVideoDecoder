@@ -37,6 +37,7 @@ public:
 	virtual ~CMpeg2Decoder();
 	virtual bool Open();
 	virtual void Close();
+	bool IsOpen() const { return m_pDec != nullptr; }
 	void PutBuffer(const uint8_t *pBuffer, size_t Size);
 	virtual mpeg2_state_t Parse();
 	void Skip(bool fSkip);
