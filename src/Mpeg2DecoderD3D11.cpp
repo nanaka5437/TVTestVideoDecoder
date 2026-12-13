@@ -634,8 +634,9 @@ void CMpeg2DecoderD3D11::UnlockFrame(CFrameBuffer *pFrameBuffer)
 HRESULT CMpeg2DecoderD3D11::GetQueuedFrame(CFrameBuffer *pFrameBuffer)
 {
 	for (UINT i = 0; i < m_FrameQueueSize; i++) {
-		m_FrameQueuePos = (m_FrameQueuePos + 1) % (m_FrameQueueSize + 1);
-		CFrameBuffer &Frame = m_FrameQueue[m_FrameQueuePos];
+		// The write slot may still hold the last texture already delivered.
+		const UINT Pos = (m_FrameQueuePos + 1 + i) % (m_FrameQueueSize + 1);
+		CFrameBuffer &Frame = m_FrameQueue[Pos];
 
 		if (Frame.m_pD3D11Texture) {
 			const HRESULT hr = GetFrameFromTexture(pFrameBuffer, Frame.m_pD3D11Texture);
@@ -925,8 +926,13 @@ HRESULT CMpeg2DecoderD3D11::GetDisplayFrame(CFrameBuffer *pFrameBuffer)
 					if (SUCCEEDED(hr)) {
 						if (m_FrameQueueSize > 0) {
 							CFrameBuffer &QueuedFrame = m_FrameQueue[m_FrameQueuePos];
+							hr = CopySampleTextureToStagingTexture(pTexture, ArraySlice, &QueuedFrame.m_pD3D11Texture);
+							if (FAILED(hr)) {
+								pTexture->Release();
+								m_Samples[DisplaySampleIndex].Sample.Release();
+								return hr;
+							}
 							QueuedFrame.CopyAttributesFrom(pFrameBuffer);
-							CopySampleTextureToStagingTexture(pTexture, ArraySlice, &QueuedFrame.m_pD3D11Texture);
 							const UINT NextPos = (m_FrameQueuePos + 1) % (m_FrameQueueSize + 1);
 							CFrameBuffer &ReturnFrame = m_FrameQueue[NextPos];
 							if (ReturnFrame.m_pD3D11Texture) {
