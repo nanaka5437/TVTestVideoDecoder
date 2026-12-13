@@ -277,7 +277,10 @@ HRESULT CTVTestVideoDecoder::InitDecode(bool fPutSequenceHeader)
 	}
 
 	m_pDecoder->SetNumThreads(m_NumThreads);
-	m_pDecoder->Open();
+	if (!m_pDecoder->Open()) {
+		// Transform retries InitDecode while the decoder is not open.
+		return E_OUTOFMEMORY;
+	}
 
 #if 0
 	if (fPutSequenceHeader) {
@@ -328,6 +331,12 @@ HRESULT CTVTestVideoDecoder::FlushFrameQueue()
 			HRESULT hr = pD3D11Decoder->GetQueuedFrame(&Frame);
 			if (hr != S_OK) {
 				break;
+			}
+			// As in Transform, exclude padding from the mapped decoder texture.
+			if (Frame.m_Width >= m_FrameBuffer.m_Width && Frame.m_Height >= m_FrameBuffer.m_Height
+					&& m_FrameBuffer.m_Width > 0 && m_FrameBuffer.m_Height > 0) {
+				Frame.m_Width = m_FrameBuffer.m_Width;
+				Frame.m_Height = m_FrameBuffer.m_Height;
 			}
 			hr = DeliverFrame(&Frame);
 			pD3D11Decoder->UnlockFrame(&Frame);
@@ -416,7 +425,7 @@ void CTVTestVideoDecoder::SetFrameStatus()
 	m_FrameBuffer.m_Flags = NewFlags;
 }
 
-void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample)
+void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample, uint32_t FrameFlags)
 {
 	IMediaSample2 *pSample2;
 
@@ -429,24 +438,24 @@ void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample)
 			const CMediaType &mt = m_pOutput->CurrentMediaType();
 
 			if (IsMediaTypeInterlaced(&mt)) {
-				if (m_FrameBuffer.m_Flags & (FRAME_FLAG_PROGRESSIVE_FRAME | FRAME_FLAG_PROGRESSIVE_SEQUENCE)) {
+				if (FrameFlags & (FRAME_FLAG_PROGRESSIVE_FRAME | FRAME_FLAG_PROGRESSIVE_SEQUENCE)) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_WEAVE;
 				}
 
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_TOP_FIELD_FIRST) {
+				if (FrameFlags & FRAME_FLAG_TOP_FIELD_FIRST) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_FIELD1FIRST;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_REPEAT_FIRST_FIELD) {
+				if (FrameFlags & FRAME_FLAG_REPEAT_FIRST_FIELD) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_REPEAT_FIELD;
 				}
 
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_I_FRAME) {
+				if (FrameFlags & FRAME_FLAG_I_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_I_SAMPLE;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_P_FRAME) {
+				if (FrameFlags & FRAME_FLAG_P_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_P_SAMPLE;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_B_FRAME) {
+				if (FrameFlags & FRAME_FLAG_B_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_B_SAMPLE;
 				}
 			}
@@ -604,7 +613,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 {
 	HRESULT hr;
 
-	if (!m_pDecoder || m_fReInitDecoder || pIn->IsDiscontinuity() == S_OK) {
+	if (!m_pDecoder || !m_pDecoder->IsOpen() || m_fReInitDecoder || pIn->IsDiscontinuity() == S_OK) {
 		hr = InitDecode(false);
 		if (FAILED(hr)) {
 			return hr;
@@ -708,7 +717,13 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 						Height = 1080;
 					}
 					if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
-						m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420);
+						if (Width <= 0 || Height <= 0 || (Width & 1) || (Height & 1)) {
+							DBG_ERROR(TEXT("Unsupported frame size %d x %d"), Width, Height);
+							return VFW_E_INVALIDMEDIATYPE;
+						}
+						if (!m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420)) {
+							return E_OUTOFMEMORY;
+						}
 					}
 
 					m_pDecoder->GetAspectRatio(&m_FrameBuffer.m_AspectX, &m_FrameBuffer.m_AspectY);
@@ -798,6 +813,8 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					if (!m_pDecoder->GetFrame(&Buffer)) {
 						return S_FALSE;
 					}
+					// Keep the decoded pitches but expose only the visible rows.
+					Buffer.m_Height = m_FrameBuffer.m_Height;
 					Buffer.CopyAttributesFrom(&m_FrameBuffer);
 
 					hr = DeliverFrame(&Buffer);
@@ -940,7 +957,7 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 
 	const bool fTopFieldFirst = !!(pFrameBuffer->m_Flags & FRAME_FLAG_TOP_FIELD_FIRST);
 	CDeinterlacer::FrameStatus FrameStatus;
-	REFERENCE_TIME rtStop = INVALID_TIME;
+	REFERENCE_TIME rtMidpoint = INVALID_TIME, rtStop = INVALID_TIME;
 
 	FrameStatus = pDeinterlacer->GetFrame(pDstBuffer, pSrcBuffer, fTopFieldFirst, 0);
 	if (FrameStatus == CDeinterlacer::FRAME_SKIP) {
@@ -950,7 +967,8 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 		if (pDeinterlacer->IsDoubleFrame()) {
 			if (pDstBuffer->m_rtStart >= 0 && pDstBuffer->m_rtStop >= 0) {
 				rtStop = pDstBuffer->m_rtStop;
-				pDstBuffer->m_rtStop = (pDstBuffer->m_rtStart + pDstBuffer->m_rtStop) / 2;
+				rtMidpoint = pDstBuffer->m_rtStart + (rtStop - pDstBuffer->m_rtStart) / 2;
+				pDstBuffer->m_rtStop = rtMidpoint;
 			}
 		}
 
@@ -966,7 +984,8 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 		FrameStatus = pDeinterlacer->GetFrame(pDstBuffer, pSrcBuffer, !fTopFieldFirst, 1);
 		if (FrameStatus == CDeinterlacer::FRAME_OK) {
 			if (rtStop >= 0) {
-				pDstBuffer->m_rtStart = pDstBuffer->m_rtStop;
+				// YADIF restores the original frame times when producing field 1.
+				pDstBuffer->m_rtStart = rtMidpoint;
 				pDstBuffer->m_rtStop = rtStop;
 			}
 
@@ -1054,7 +1073,7 @@ HRESULT CTVTestVideoDecoder::Deliver(IMediaSample *pOutSample, CFrameBuffer *pFr
 	pOutSample->SetTime(&rtStart, &rtStop);
 	pOutSample->SetMediaTime(nullptr, nullptr);
 
-	SetTypeSpecificFlags(pOutSample);
+	SetTypeSpecificFlags(pOutSample, pFrameBuffer->m_Flags);
 
 	bool fSendSizeChanged = false;
 	int Width, Height;
@@ -1140,7 +1159,11 @@ HRESULT CTVTestVideoDecoder::SetupOutputFrameBuffer(
 
 HRESULT CTVTestVideoDecoder::CheckInputType(const CMediaType *mtIn)
 {
-	if (IsMpeg2VideoInfo(mtIn)) {
+	CheckPointer(mtIn, E_POINTER);
+	if (mtIn->formattype == FORMAT_MPEG2_VIDEO) {
+		if (!IsMpeg2VideoInfo(mtIn)) {
+			return VFW_E_TYPE_NOT_ACCEPTED;
+		}
 		const MPEG2VIDEOINFO *pmp2vi = (const MPEG2VIDEOINFO*)mtIn->pbFormat;
 
 		if (pmp2vi->cbSequenceHeader >= 4) {
@@ -1237,7 +1260,10 @@ HRESULT CTVTestVideoDecoder::StartStreaming()
 {
 	DBG_TRACE(TEXT("StartStreaming()"));
 
-	InitDecode(true);
+	const HRESULT hr = InitDecode(true);
+	if (FAILED(hr)) {
+		return hr;
+	}
 
 	return __super::StartStreaming();
 }

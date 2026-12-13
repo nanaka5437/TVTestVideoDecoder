@@ -79,7 +79,9 @@ STDMETHODIMP CTVTestVideoFrameDecoder::Open(REFGUID VideoSubtype)
 	}
 
 	m_pDecoder->SetNumThreads(m_NumThreads);
-	m_pDecoder->Open();
+	if (!m_pDecoder->Open()) {
+		return E_OUTOFMEMORY;
+	}
 
 	m_fWaitForKeyFrame = m_fEnableWaitForKeyFrame;
 
@@ -164,6 +166,11 @@ STDMETHODIMP CTVTestVideoFrameDecoder::InputStream(const void *pData, SIZE_T Siz
 						Height = 1080;
 					}
 					if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
+						if (Width <= 0 || Height <= 0 || (Width & 1) || (Height & 1)) {
+							DBG_ERROR(TEXT("Unsupported frame size %d x %d"), Width, Height);
+							Close();
+							return VFW_E_INVALIDMEDIATYPE;
+						}
 						if (!m_FrameBuffer.Allocate(Width, Height)) {
 							Close();
 							return E_OUTOFMEMORY;
@@ -287,6 +294,9 @@ HRESULT CTVTestVideoFrameDecoder::OutFrame(CFrameBuffer *pFrameBuffer)
 	if (!m_pDecoder->GetFrame(&SrcBuffer)) {
 		return E_UNEXPECTED;
 	}
+
+	// Limit the source view to the cropped output, keeping the decoded pitches.
+	SrcBuffer.m_Height = pFrameBuffer->m_Height;
 
 	CDeinterlacer *pDeinterlacer = m_Deinterlacers[pFrameBuffer->m_Deinterlace];
 	const bool fTopFieldFirst = !!(pFrameBuffer->m_Flags & FRAME_FLAG_TOP_FIELD_FIRST);
