@@ -940,7 +940,7 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 
 	const bool fTopFieldFirst = !!(pFrameBuffer->m_Flags & FRAME_FLAG_TOP_FIELD_FIRST);
 	CDeinterlacer::FrameStatus FrameStatus;
-	REFERENCE_TIME rtStop = INVALID_TIME;
+	REFERENCE_TIME rtMidpoint = INVALID_TIME, rtStop = INVALID_TIME;
 
 	FrameStatus = pDeinterlacer->GetFrame(pDstBuffer, pSrcBuffer, fTopFieldFirst, 0);
 	if (FrameStatus == CDeinterlacer::FRAME_SKIP) {
@@ -950,7 +950,8 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 		if (pDeinterlacer->IsDoubleFrame()) {
 			if (pDstBuffer->m_rtStart >= 0 && pDstBuffer->m_rtStop >= 0) {
 				rtStop = pDstBuffer->m_rtStop;
-				pDstBuffer->m_rtStop = (pDstBuffer->m_rtStart + pDstBuffer->m_rtStop) / 2;
+				rtMidpoint = pDstBuffer->m_rtStart + (rtStop - pDstBuffer->m_rtStart) / 2;
+				pDstBuffer->m_rtStop = rtMidpoint;
 			}
 		}
 
@@ -966,7 +967,8 @@ HRESULT CTVTestVideoDecoder::DeliverFrame(const CFrameBuffer *pFrameBuffer)
 		FrameStatus = pDeinterlacer->GetFrame(pDstBuffer, pSrcBuffer, !fTopFieldFirst, 1);
 		if (FrameStatus == CDeinterlacer::FRAME_OK) {
 			if (rtStop >= 0) {
-				pDstBuffer->m_rtStart = pDstBuffer->m_rtStop;
+				// YADIF restores the original frame times when producing field 1.
+				pDstBuffer->m_rtStart = rtMidpoint;
 				pDstBuffer->m_rtStop = rtStop;
 			}
 
