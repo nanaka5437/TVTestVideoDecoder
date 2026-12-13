@@ -425,7 +425,7 @@ void CTVTestVideoDecoder::SetFrameStatus()
 	m_FrameBuffer.m_Flags = NewFlags;
 }
 
-void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample)
+void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample, uint32_t FrameFlags)
 {
 	IMediaSample2 *pSample2;
 
@@ -438,24 +438,24 @@ void CTVTestVideoDecoder::SetTypeSpecificFlags(IMediaSample *pSample)
 			const CMediaType &mt = m_pOutput->CurrentMediaType();
 
 			if (IsMediaTypeInterlaced(&mt)) {
-				if (m_FrameBuffer.m_Flags & (FRAME_FLAG_PROGRESSIVE_FRAME | FRAME_FLAG_PROGRESSIVE_SEQUENCE)) {
+				if (FrameFlags & (FRAME_FLAG_PROGRESSIVE_FRAME | FRAME_FLAG_PROGRESSIVE_SEQUENCE)) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_WEAVE;
 				}
 
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_TOP_FIELD_FIRST) {
+				if (FrameFlags & FRAME_FLAG_TOP_FIELD_FIRST) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_FIELD1FIRST;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_REPEAT_FIRST_FIELD) {
+				if (FrameFlags & FRAME_FLAG_REPEAT_FIRST_FIELD) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_REPEAT_FIELD;
 				}
 
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_I_FRAME) {
+				if (FrameFlags & FRAME_FLAG_I_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_I_SAMPLE;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_P_FRAME) {
+				if (FrameFlags & FRAME_FLAG_P_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_P_SAMPLE;
 				}
-				if (m_FrameBuffer.m_Flags & FRAME_FLAG_B_FRAME) {
+				if (FrameFlags & FRAME_FLAG_B_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_B_SAMPLE;
 				}
 			}
@@ -1063,7 +1063,7 @@ HRESULT CTVTestVideoDecoder::Deliver(IMediaSample *pOutSample, CFrameBuffer *pFr
 	pOutSample->SetTime(&rtStart, &rtStop);
 	pOutSample->SetMediaTime(nullptr, nullptr);
 
-	SetTypeSpecificFlags(pOutSample);
+	SetTypeSpecificFlags(pOutSample, pFrameBuffer->m_Flags);
 
 	bool fSendSizeChanged = false;
 	int Width, Height;
