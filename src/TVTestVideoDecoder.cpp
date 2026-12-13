@@ -708,7 +708,9 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 						Height = 1080;
 					}
 					if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
-						m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420);
+						if (!m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420)) {
+							return E_OUTOFMEMORY;
+						}
 					}
 
 					m_pDecoder->GetAspectRatio(&m_FrameBuffer.m_AspectX, &m_FrameBuffer.m_AspectY);
@@ -798,6 +800,8 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					if (!m_pDecoder->GetFrame(&Buffer)) {
 						return S_FALSE;
 					}
+					// Keep the decoded pitches but expose only the visible rows.
+					Buffer.m_Height = m_FrameBuffer.m_Height;
 					Buffer.CopyAttributesFrom(&m_FrameBuffer);
 
 					hr = DeliverFrame(&Buffer);
