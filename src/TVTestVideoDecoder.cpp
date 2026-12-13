@@ -329,6 +329,12 @@ HRESULT CTVTestVideoDecoder::FlushFrameQueue()
 			if (hr != S_OK) {
 				break;
 			}
+			// As in Transform, exclude padding from the mapped decoder texture.
+			if (Frame.m_Width >= m_FrameBuffer.m_Width && Frame.m_Height >= m_FrameBuffer.m_Height
+					&& m_FrameBuffer.m_Width > 0 && m_FrameBuffer.m_Height > 0) {
+				Frame.m_Width = m_FrameBuffer.m_Width;
+				Frame.m_Height = m_FrameBuffer.m_Height;
+			}
 			hr = DeliverFrame(&Frame);
 			pD3D11Decoder->UnlockFrame(&Frame);
 			if (FAILED(hr)) {
