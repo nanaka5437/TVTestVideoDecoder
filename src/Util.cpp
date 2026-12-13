@@ -156,16 +156,20 @@ bool IsMpeg1VideoInfo(const AM_MEDIA_TYPE *pmt)
 {
 	return pmt != nullptr
 		&& pmt->formattype == FORMAT_MPEGVideo
-		&& pmt->cbFormat >= sizeof(MPEG1VIDEOINFO)
-		&& pmt->pbFormat != nullptr;
+		&& pmt->cbFormat >= offsetof(MPEG1VIDEOINFO, bSequenceHeader)
+		&& pmt->pbFormat != nullptr
+		&& reinterpret_cast<const MPEG1VIDEOINFO *>(pmt->pbFormat)->cbSequenceHeader
+			<= pmt->cbFormat - offsetof(MPEG1VIDEOINFO, bSequenceHeader);
 }
 
 bool IsMpeg2VideoInfo(const AM_MEDIA_TYPE *pmt)
 {
 	return pmt != nullptr
 		&& pmt->formattype == FORMAT_MPEG2_VIDEO
-		&& pmt->cbFormat >= sizeof(MPEG2VIDEOINFO)
-		&& pmt->pbFormat != nullptr;
+		&& pmt->cbFormat >= offsetof(MPEG2VIDEOINFO, dwSequenceHeader)
+		&& pmt->pbFormat != nullptr
+		&& reinterpret_cast<const MPEG2VIDEOINFO *>(pmt->pbFormat)->cbSequenceHeader
+			<= pmt->cbFormat - offsetof(MPEG2VIDEOINFO, dwSequenceHeader);
 }
 
 bool GetAvgTimePerFrame(const AM_MEDIA_TYPE *pmt, REFERENCE_TIME *prtAvgTimePerFrame)
