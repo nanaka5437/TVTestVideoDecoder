@@ -703,7 +703,9 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 
 		case STATE_SLICE:
 		case STATE_END:
-			if ((pInfo->display_fbuf || m_fDXVAOutput)
+			// A reordered stream has no display buffer for its first reference picture.
+			if ((pInfo->display_fbuf || m_fDXVAOutput
+					|| (state == STATE_SLICE && dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder)))
 					&& pInfo->sequence->width == pInfo->sequence->chroma_width * 2
 					&& pInfo->sequence->height == pInfo->sequence->chroma_height * 2) {
 				const mpeg2_picture_t *picture = pInfo->display_picture;
