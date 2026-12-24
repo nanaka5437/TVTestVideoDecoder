@@ -631,6 +631,11 @@ static int picture_coding_ext (mpeg2dec_t * mpeg2dec)
     decoder->chroma_420_type = buffer[3] & 1;
     decoder->progressive_frame = (buffer[4] >> 7) & 1;
 
+    /* the slice decoder needs a whole macroblock row in each field */
+    if (decoder->picture_structure != FRAME_PICTURE &&
+	mpeg2dec->sequence.height < 32)
+	return 1;
+
     flags = picture->flags;
     switch (decoder->picture_structure) {
     case TOP_FIELD:
