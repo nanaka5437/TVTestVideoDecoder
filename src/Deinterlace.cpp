@@ -36,6 +36,12 @@ static void BlendPlane(
 	const uint8_t * restrict pSrc, ptrdiff_t SrcPitch,
 	uint32_t Width, uint32_t Height)
 {
+	if (Height <= 1) {
+		if (Height)
+			memcpy(pDst, pSrc, Width);
+		return;
+	}
+
 	uint8_t * restrict q = pDst;
 	const uint8_t * restrict p = pSrc;
 
@@ -87,6 +93,12 @@ static void BobPlane(
 	const uint8_t * restrict pSrc, ptrdiff_t SrcPitch,
 	uint32_t Width, uint32_t Height, bool fTopFiled)
 {
+	if (Height <= 1) {
+		if (Height)
+			memcpy(pDst, pSrc, Width);
+		return;
+	}
+
 	const uint32_t Field = fTopFiled ? 0 : 1;
 	uint8_t * restrict q = pDst;
 	const uint8_t * restrict p = pSrc;
@@ -611,6 +623,12 @@ static void ELAPlane(
 	const uint8_t * restrict pSrc, ptrdiff_t SrcPitch,
 	uint32_t Width, uint32_t Height, bool fTopFiled)
 {
+	if (Height <= 1) {
+		if (Height)
+			memcpy(pDst, pSrc, Width);
+		return;
+	}
+
 	static const size_t BUFFER_SIZE = (12 * (1920 / 16) + 4) * 16;
 	uint32_t w16 = (Width + 15) >> 4;
 	size_t BufferSize = (12 * w16 + 4) * 16;
