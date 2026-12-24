@@ -315,6 +315,13 @@ static void Yadif_Plane(
 #define BlendRow BlendRow2
 #endif
 
+	if (Height <= 2) {
+		// A field has at most one row, so there is nothing to interpolate.
+		for (int y = 0; y < Height; y++)
+			memcpy(dst + y * DstStride, cur + (Height == 2 ? Parity * Stride : 0), Width);
+		return;
+	}
+
 	int y;
 
 	y = 0;
