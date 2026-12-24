@@ -239,43 +239,45 @@ HRESULT CTVTestVideoDecoder::InitDecode(bool fPutSequenceHeader)
 		} else {
 			pDXVADecoder->ResetDecoding();
 		}
-	} else {
-		CMpeg2DecoderD3D11 *pD3D11Decoder = dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder);
-		if (pD3D11Decoder) {
-			HRESULT hr = S_OK;
-			if (m_fReInitDecoder) {
-				pD3D11Decoder->CloseDevice();
+	}
+
+	// Frames for DXVA2 surfaces are only copied from the software decoder.
+	if (!m_pDecoder && m_fD3D11Decode && !m_fForceSoftwareDecoder && !m_fDXVAOutput) {
+		CMpeg2DecoderD3D11 *pDecoder = DNew_nothrow CMpeg2DecoderD3D11;
+		if (!pDecoder) {
+			return E_OUTOFMEMORY;
+		}
+		pDecoder->SetFrameQueueSize(m_NumQueueFrames);
+		m_pDecoder = pDecoder;
+	}
+
+	CMpeg2DecoderD3D11 *pD3D11Decoder = dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder);
+	if (pD3D11Decoder) {
+		HRESULT hr = S_OK;
+		if (m_fReInitDecoder) {
+			pD3D11Decoder->CloseDevice();
+		}
+		if (!pD3D11Decoder->IsDeviceCreated()) {
+			hr = pD3D11Decoder->CreateDevice(this);
+		}
+		if (SUCCEEDED(hr)) {
+			if (!pD3D11Decoder->IsDecoderCreated()) {
+				hr = pD3D11Decoder->CreateDecoder();
+			} else {
+				pD3D11Decoder->ResetDecoding();
 			}
-			if (!pD3D11Decoder->IsDeviceCreated()) {
-				hr = pD3D11Decoder->CreateDevice(this);
-			}
-			if (SUCCEEDED(hr)) {
-				if (!pD3D11Decoder->IsDecoderCreated()) {
-					hr = pD3D11Decoder->CreateDecoder();
-				} else {
-					pD3D11Decoder->ResetDecoding();
-				}
-			}
-			if (FAILED(hr)) {
-				DBG_TRACE(TEXT("Fallback to software decoder"));
-				SafeDelete(m_pDecoder);
-				m_fForceSoftwareDecoder = true;
-			}
+		}
+		if (FAILED(hr)) {
+			DBG_TRACE(TEXT("Fallback to software decoder"));
+			SafeDelete(m_pDecoder);
+			m_fForceSoftwareDecoder = true;
 		}
 	}
 
 	m_fReInitDecoder = false;
 
 	if (!m_pDecoder) {
-		if (m_fD3D11Decode && !m_fForceSoftwareDecoder) {
-			CMpeg2DecoderD3D11 *pDecoder = DNew_nothrow CMpeg2DecoderD3D11;
-			if (pDecoder) {
-				pDecoder->SetFrameQueueSize(m_NumQueueFrames);
-				m_pDecoder = pDecoder;
-			}
-		} else {
-			m_pDecoder = DNew_nothrow CMpeg2Decoder;
-		}
+		m_pDecoder = DNew_nothrow CMpeg2Decoder;
 		if (!m_pDecoder) {
 			return E_OUTOFMEMORY;
 		}
