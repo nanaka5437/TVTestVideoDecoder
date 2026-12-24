@@ -55,10 +55,27 @@ public:
 		const HRESULT first = ReconnectOutput(640, 480, 4, 3);
 		const HRESULT second = ReconnectOutput(640, 480, 4, 3);
 		printf("Results %lx %lx attempts %d\n", first, second, sink.attempts);
-		out->SetPeer(nullptr);
-		return first == VFW_E_TYPE_NOT_ACCEPTED && second == first && sink.attempts == 2
+		const bool sizeRejected = first == VFW_E_TYPE_NOT_ACCEPTED && second == first && sink.attempts == 2
 			&& mt == original && m_Dimensions == dimensions && m_OutDimensions == dimensions
 			&& m_MediaDimensions == dimensions;
+
+		// Changes that keep the frame size continue in the connected format,
+		// and each one is negotiated only once.
+		const HRESULT rate = ReconnectOutput(320, 240, 4, 3, true, false, 400000);
+		const HRESULT rateAgain = ReconnectOutput(320, 240, 4, 3, true, false, 400000);
+		const int rateAttempts = sink.attempts;
+		const HRESULT aspect = ReconnectOutput(320, 240, 16, 9, true, false, 400000);
+		const HRESULT aspectAgain = ReconnectOutput(320, 240, 16, 9, true, false, 400000);
+		const int aspectAttempts = sink.attempts;
+		const HRESULT resize = ReconnectOutput(640, 480, 16, 9, true, false, 400000);
+		printf("Rate %lx %lx attempts %d, aspect %lx %lx attempts %d, resize %lx\n",
+			   rate, rateAgain, rateAttempts, aspect, aspectAgain, aspectAttempts, resize);
+		out->SetPeer(nullptr);
+		return sizeRejected
+			&& rate == S_FALSE && rateAgain == S_FALSE && rateAttempts == 3
+			&& aspect == S_FALSE && aspectAgain == S_FALSE && aspectAttempts == 4
+			&& resize == VFW_E_TYPE_NOT_ACCEPTED
+			&& mt == original && m_Dimensions == dimensions && m_OutDimensions == dimensions;
 	}
 };
 

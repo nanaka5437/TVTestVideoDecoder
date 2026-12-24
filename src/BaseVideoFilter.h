@@ -100,6 +100,17 @@ protected:
 	VideoDimensions m_OutDimensions;
 	VideoDimensions m_MediaDimensions;
 
+	// Last same-size format change refused downstream, so that it is not
+	// negotiated again for every frame.
+	struct RejectedFormat
+	{
+		bool fValid = false;
+		VideoDimensions Dimensions;
+		REFERENCE_TIME AvgTimePerFrame = 0;
+		bool fInterlaced = false;
+	};
+	RejectedFormat m_RejectedFormat;
+
 	COMPointer<IDirect3DDeviceManager9> m_D3D9DeviceManager;
 	HANDLE m_hDXVADevice;
 	COMPointer<CDXVA2Allocator> m_DXVA2Allocator;

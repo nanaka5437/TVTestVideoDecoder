@@ -178,6 +178,21 @@ void CBaseVideoFilter::SetupMediaType(CMediaType *pmt)
 	}
 }
 
+static bool IsOutputFrameSize(const CMediaType &mt, int Width, int Height)
+{
+	const BITMAPINFOHEADER *pbmih = GetBitmapInfoHeader(&mt);
+	if (!pbmih || abs(pbmih->biHeight) != Height) {
+		return false;
+	}
+	if (pbmih->biWidth == Width) {
+		return true;
+	}
+
+	// The renderer may have widened biWidth to its stride.
+	const RECT &rcSource = ((const VIDEOINFOHEADER*)mt.Format())->rcSource;
+	return pbmih->biWidth > Width && rcSource.right - rcSource.left == Width;
+}
+
 HRESULT CBaseVideoFilter::ReconnectOutput(
 	int Width, int Height, int AspectX, int AspectY,
 	bool fSendSample, bool fForce,
@@ -225,6 +240,14 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 
 	if (!fReconnect) {
 		m_MediaDimensions = m_Dimensions;
+		return S_FALSE;
+	}
+
+	if (!fForce && m_RejectedFormat.fValid
+			&& m_RejectedFormat.Dimensions == m_Dimensions
+			&& std::abs(m_RejectedFormat.AvgTimePerFrame - AvgTimePerFrame) <= 10
+			&& m_RejectedFormat.fInterlaced == fInterlaced) {
+		m_Dimensions = OrigDim;
 		return S_FALSE;
 	}
 
@@ -355,6 +378,17 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 				continue;
 			} else {
 				DBG_ERROR(TEXT("	ReceiveConnection() failed (%x)"), hr);
+
+				if (IsOutputFrameSize(current, Width, Height)) {
+					// Only the frame rate, aspect ratio or interlacing differs, so
+					// frames still fit the connected format. Keep using it.
+					m_RejectedFormat.fValid = true;
+					m_RejectedFormat.Dimensions = m_Dimensions;
+					m_RejectedFormat.AvgTimePerFrame = AvgTimePerFrame;
+					m_RejectedFormat.fInterlaced = fInterlaced;
+					m_Dimensions = OrigDim;
+					return S_FALSE;
+				}
 			}
 
 			break;
@@ -833,6 +867,7 @@ HRESULT CBaseVideoFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt)
 		if (m_Dimensions == Dim) {
 			m_OutDimensions = Dim;
 		}
+		m_RejectedFormat.fValid = false;
 	}
 
 	return __super::SetMediaType(dir, pmt);
@@ -842,6 +877,7 @@ HRESULT CBaseVideoFilter::BreakConnect(PIN_DIRECTION dir)
 {
 	if (dir == PINDIR_OUTPUT) {
 		m_OutDimensions = m_InDimensions;
+		m_RejectedFormat.fValid = false;
 	}
 
 	return __super::BreakConnect(dir);
