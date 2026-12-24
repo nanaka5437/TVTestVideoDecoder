@@ -649,6 +649,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 			break;
 
 		case STATE_SEQUENCE:
+		case STATE_SEQUENCE_MODIFIED:
 			{
 				CAutoLock Lock(&m_csStats);
 
