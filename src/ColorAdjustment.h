@@ -19,6 +19,9 @@
 #pragma once
 
 
+#include <atomic>
+
+
 class CColorAdjustment
 {
 public:
@@ -56,8 +59,9 @@ private:
 	int m_Saturation;
 	uint8_t m_YTable[256];
 	UV8 m_UVTable[256 * 256];
-	bool m_fUpdateYTable;
-	bool m_fUpdateUVTable;
+	// Set by the thread that changes the settings, cleared by the streaming thread.
+	std::atomic<bool> m_fUpdateYTable;
+	std::atomic<bool> m_fUpdateUVTable;
 
 	static void MakeYTable(uint8_t *pYTable, int Brightness, int Contrast);
 	static void MakeUVTable(UV8 *pUVTable, int Hue, int Saturation);
