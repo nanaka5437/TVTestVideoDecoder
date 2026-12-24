@@ -82,6 +82,7 @@ private:
 	bool m_fInitialized;
 	bool m_fAllowDarkMode;
 	bool m_fDarkMode;
+	bool m_fApplyingTheme;
 	COLORREF m_BackColor;
 	COLORREF m_FaceColor;
 	COLORREF m_TextColor;
