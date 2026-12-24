@@ -825,7 +825,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					}
 				}
 			}
-			if (state == STATE_INVALID_END) {
+			if (state != STATE_SLICE) {
 				// The next sequence may require a new texture pool.
 				hr = FlushFrameQueue();
 				if (FAILED(hr))
