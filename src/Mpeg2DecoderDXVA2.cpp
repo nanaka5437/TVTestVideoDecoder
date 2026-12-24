@@ -413,7 +413,7 @@ int CMpeg2DecoderDXVA2::FindRenderTarget(const GUID &guid, const D3DFORMAT *pFor
 	return Found;
 }
 
-HRESULT CMpeg2DecoderDXVA2::DecodeFrame(IMediaSample **ppSample)
+HRESULT CMpeg2DecoderDXVA2::DecodeFrame(IMediaSample **ppSample, bool fDisplayOnly)
 {
 	if (ppSample) {
 		*ppSample = nullptr;
@@ -423,7 +423,8 @@ HRESULT CMpeg2DecoderDXVA2::DecodeFrame(IMediaSample **ppSample)
 		return E_UNEXPECTED;
 	}
 
-	if (m_pDec->picture->flags & PIC_FLAG_SKIP) {
+	// Sequence ends expose the delayed picture without supplying new slices.
+	if (fDisplayOnly || (m_pDec->picture->flags & PIC_FLAG_SKIP)) {
 		return GetDisplaySample(ppSample);
 	}
 

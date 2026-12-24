@@ -703,6 +703,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 
 		case STATE_SLICE:
 		case STATE_END:
+		case STATE_INVALID_END:
 			// A reordered stream has no display buffer for its first reference picture.
 			if ((pInfo->display_fbuf || m_fDXVAOutput
 					|| (state == STATE_SLICE && dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder)))
@@ -770,7 +771,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					}
 
 					IMediaSample *pSample;
-					hr = pDXVADecoder->DecodeFrame(&pSample);
+					hr = pDXVADecoder->DecodeFrame(&pSample, state != STATE_SLICE);
 					if (hr == DXVA2_E_NEW_VIDEO_DEVICE) {
 						pDXVADecoder->CloseDecoderService();
 						CloseDXVA2DeviceManager();
@@ -792,7 +793,7 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 				} else if (pD3D11Decoder) {
 					CFrameBuffer Buffer;
 					Buffer.CopyAttributesFrom(&m_FrameBuffer);
-					hr = pD3D11Decoder->DecodeFrame(&Buffer);
+					hr = pD3D11Decoder->DecodeFrame(&Buffer, state != STATE_SLICE);
 					if (hr == S_OK && Buffer.m_Buffer[0]) {
 						if (Buffer.m_Width >= m_FrameBuffer.m_Width && Buffer.m_Height >= m_FrameBuffer.m_Height) {
 							Buffer.m_Width = m_FrameBuffer.m_Width;
@@ -825,6 +826,12 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 						return hr;
 					}
 				}
+			}
+			if (state != STATE_SLICE) {
+				// The next sequence may require a new texture pool.
+				hr = FlushFrameQueue();
+				if (FAILED(hr))
+					return hr;
 			}
 			break;
 

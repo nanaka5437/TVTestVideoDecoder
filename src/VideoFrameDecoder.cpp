@@ -153,6 +153,7 @@ STDMETHODIMP CTVTestVideoFrameDecoder::InputStream(const void *pData, SIZE_T Siz
 
 		case STATE_SLICE:
 		case STATE_END:
+		case STATE_INVALID_END:
 			if (pInfo->display_fbuf
 					&& pInfo->sequence->width == pInfo->sequence->chroma_width * 2
 					&& pInfo->sequence->height == pInfo->sequence->chroma_height * 2) {

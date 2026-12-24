@@ -51,7 +51,7 @@ public:
 	bool IsDecoderCreated() const { return !!m_VideoDecoder; }
 	HRESULT RecreateDecoder();
 	void ResetDecoding();
-	HRESULT DecodeFrame(CFrameBuffer *pFrameBuffer);
+	HRESULT DecodeFrame(CFrameBuffer *pFrameBuffer, bool fDisplayOnly = false);
 	void UnlockFrame(CFrameBuffer *pFrameBuffer);
 	HRESULT GetQueuedFrame(CFrameBuffer *pFrameBuffer);
 	void ClearFrameQueue();
