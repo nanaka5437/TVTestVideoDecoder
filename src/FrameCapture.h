@@ -41,7 +41,7 @@ private:
 	ITVTestVideoDecoderFrameCapture *m_pFrameCapture;
 	GUID m_FrameCaptureSubtype;
 	YUVToRGBConverter m_YUVToRGBConverter;
-	uint8_t m_MatrixCoefficients;
+	int m_MatrixCoefficients; // -1 until the first RGB conversion
 	CFrameBuffer m_I420FrameBuffer;
 	CFrameBuffer m_RGBFrameBuffer;
 };
