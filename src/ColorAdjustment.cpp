@@ -84,9 +84,9 @@ bool CColorAdjustment::IsEffective() const
 void CColorAdjustment::ProcessY(int Width, int Height, uint8_t *pData, int Pitch)
 {
 	if (m_Brightness != 0 || m_Contrast != 0) {
-		if (m_fUpdateYTable) {
+		// Clear the flag first so that a change made meanwhile is not lost.
+		if (m_fUpdateYTable.exchange(false)) {
 			MakeYTable(m_YTable, m_Brightness, m_Contrast);
-			m_fUpdateYTable = false;
 		}
 
 #ifdef TVTVIDEODEC_SSE2_SUPPORT
@@ -160,9 +160,8 @@ void CColorAdjustment::ProcessI420(
 	ProcessY(Width, Height, pDataY, PitchY);
 
 	if (m_Hue != 0 || m_Saturation != 0) {
-		if (m_fUpdateUVTable) {
+		if (m_fUpdateUVTable.exchange(false)) {
 			MakeUVTable(m_UVTable, m_Hue, m_Saturation);
-			m_fUpdateUVTable = false;
 		}
 
 		const int WidthC = Width >> 1;
@@ -191,9 +190,8 @@ void CColorAdjustment::ProcessNV12(
 	ProcessY(Width, Height, pDataY, Pitch);
 
 	if (m_Hue != 0 || m_Saturation != 0) {
-		if (m_fUpdateUVTable) {
+		if (m_fUpdateUVTable.exchange(false)) {
 			MakeUVTable(m_UVTable, m_Hue, m_Saturation);
-			m_fUpdateUVTable = false;
 		}
 
 		const int WidthC = Width >> 1;
