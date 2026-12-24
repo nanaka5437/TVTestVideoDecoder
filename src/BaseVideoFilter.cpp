@@ -325,7 +325,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 	}
 #endif
 
-	if (m_fDXVAConnect) {
+	if (m_fDXVAOutput) {
 		hr = m_pOutput->SetMediaType(&mt);
 		m_fAttachMediaType = true;
 

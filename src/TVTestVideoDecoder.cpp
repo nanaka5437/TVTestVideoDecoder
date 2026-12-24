@@ -606,7 +606,8 @@ D3DFORMAT CTVTestVideoDecoder::GetDXVA2SurfaceFormat() const
 	if (pDXVADecoder)
 		return pDXVADecoder->GetSurfaceFormat();
 
-	return __super::GetDXVA2SurfaceFormat();
+	// DeliverFrame copies the frames of the software decoder to the surfaces.
+	return D3DFMT_NV12;
 }
 
 HRESULT CTVTestVideoDecoder::OnDXVA2DeviceHandleOpened()
