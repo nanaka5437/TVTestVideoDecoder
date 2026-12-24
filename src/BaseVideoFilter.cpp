@@ -183,7 +183,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 	bool fSendSample, bool fForce,
 	REFERENCE_TIME AvgTimePerFrame, bool fInterlaced)
 {
-	CMediaType &mt = m_pOutput->CurrentMediaType();
+	const CMediaType &current = m_pOutput->CurrentMediaType();
 	bool fReconnect = fForce;
 
 	const VideoDimensions OrigDim = m_Dimensions;
@@ -202,34 +202,38 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 		fReconnect = true;
 	}
 
-	m_MediaDimensions.Width = Width;
-	m_MediaDimensions.Height = Height;
-	m_MediaDimensions.AspectX = AspectX;
-	m_MediaDimensions.AspectY = AspectY;
-
 	REFERENCE_TIME OrigAvgTimePerFrame = 0;
-	GetAvgTimePerFrame(&mt, &OrigAvgTimePerFrame);
+	GetAvgTimePerFrame(&current, &OrigAvgTimePerFrame);
 	if (AvgTimePerFrame == 0) {
 		AvgTimePerFrame = OrigAvgTimePerFrame;
 	} else if (std::abs(OrigAvgTimePerFrame - AvgTimePerFrame) > 10) {
 		fReconnect = true;
 	}
 
-	if (IsVideoInfo2(&mt)) {
-		if (IsMediaTypeInterlaced(&mt) != fInterlaced) {
+	if (IsVideoInfo2(&current)) {
+		if (IsMediaTypeInterlaced(&current) != fInterlaced) {
 			fReconnect = true;
 		}
 	}
 
 	if (!fReconnect && m_fDXVAOutput) {
-		const BITMAPINFOHEADER *pbmih = GetBitmapInfoHeader(&mt);
+		const BITMAPINFOHEADER *pbmih = GetBitmapInfoHeader(&current);
 		if (pbmih && pbmih->biCompression != FOURCC_dxva) {
 			fReconnect = true;
 		}
 	}
 
 	if (!fReconnect) {
+		m_MediaDimensions = m_Dimensions;
 		return S_FALSE;
+	}
+
+	// Negotiate on a copy so rejection leaves the connected format intact.
+	HRESULT hr = S_OK;
+	CMediaType mt(current, &hr);
+	if (FAILED(hr)) {
+		m_Dimensions = OrigDim;
+		return hr;
 	}
 
 	CLSID clsid = GetConnectedFilterCLSID(m_pOutput);
@@ -274,6 +278,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 		}
 		pbmih = &pvih2->bmiHeader;
 	} else {
+		m_Dimensions = OrigDim;
 		return E_FAIL;
 	}
 
@@ -289,8 +294,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 		pbmih->biCompression = FOURCC_dxva;
 	}
 
-	HRESULT hr;
-
+	mt.SetSampleSize(pbmih->biSizeImage);
 	hr = m_pOutput->GetConnected()->QueryAccept(&mt);
 #ifdef _DEBUG
 	if (FAILED(hr)) {
@@ -321,7 +325,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 						if (SUCCEEDED(hr) && pmt) {
 							CMediaType mt = *pmt;
 							SetupMediaType(&mt);
-							m_pOutput->SetMediaType(&mt);
+							hr = m_pOutput->SetMediaType(&mt);
 							DeleteMediaType(pmt);
 						} else {
 							if (fOverlayMixer) {
@@ -329,13 +333,15 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 								if (Size > 0)
 									pbmih->biWidth = Size / abs(pbmih->biHeight) * 8 / pbmih->biBitCount;
 							}
-							m_pOutput->SetMediaType(&mt);
+							hr = m_pOutput->SetMediaType(&mt);
 						}
 						pOut->Release();
 					} else {
 						m_Dimensions = OrigDim;
 						return hr;
 					}
+				} else {
+					hr = m_pOutput->SetMediaType(&mt);
 				}
 			} else if (hr == VFW_E_BUFFERS_OUTSTANDING && RetryTimeout >= 0) {
 				DBG_TRACE(TEXT("	VFW_E_BUFFERS_OUTSTANDING"));
@@ -355,6 +361,12 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 		}
 	}
 
+	if (FAILED(hr)) {
+		m_Dimensions = OrigDim;
+		return hr;
+	}
+
+	m_MediaDimensions = m_Dimensions;
 	m_OutDimensions = m_Dimensions;
 
 	if (!m_fDXVAOutput) {
