@@ -190,7 +190,12 @@ HRESULT CTVTestVideoDecoder::BeginFlush()
 HRESULT CTVTestVideoDecoder::EndFlush()
 {
 	DBG_TRACE(TEXT("EndFlush()"));
-	ClearFrameQueue();
+	{
+		// The streaming thread may still be decoding the sample it received
+		// before the flush.
+		CAutoLock Lock(&m_csReceive);
+		ClearFrameQueue();
+	}
 	return __super::EndFlush();
 }
 
