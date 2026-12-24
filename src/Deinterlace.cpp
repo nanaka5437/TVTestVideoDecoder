@@ -871,7 +871,7 @@ CDeinterlacer::FrameStatus CDeinterlacer_Bob::GetFrame(
 			pDstBuffer->m_PitchY, pDstBuffer->m_PitchC,
 			pSrcBuffer->m_Buffer[0], pSrcBuffer->m_Buffer[1], pSrcBuffer->m_Buffer[2],
 			pSrcBuffer->m_PitchY, pSrcBuffer->m_PitchC,
-			!fTopFiledFirst);
+			fTopFiledFirst);
 	} else if (pSrcBuffer->m_Subtype == MEDIASUBTYPE_NV12 && pDstBuffer->m_Subtype == MEDIASUBTYPE_NV12) {
 		DeinterlaceBobNV12(
 			pDstBuffer->m_Width, pDstBuffer->m_Height,
@@ -879,7 +879,7 @@ CDeinterlacer::FrameStatus CDeinterlacer_Bob::GetFrame(
 			pDstBuffer->m_PitchY,
 			pSrcBuffer->m_Buffer[0], pSrcBuffer->m_Buffer[1],
 			pSrcBuffer->m_PitchY,
-			!fTopFiledFirst);
+			fTopFiledFirst);
 	}
 
 	return FRAME_OK;
