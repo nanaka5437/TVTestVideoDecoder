@@ -371,6 +371,7 @@ CDialogDarkModeSupport::CDialogDarkModeSupport()
 	: m_fInitialized(false)
 	, m_fAllowDarkMode(false)
 	, m_fDarkMode(false)
+	, m_fApplyingTheme(false)
 	, m_BackColor(RGB(32, 32, 32))
 	, m_FaceColor(RGB(45, 45, 48))
 	, m_TextColor(RGB(241, 241, 241))
@@ -471,6 +472,9 @@ bool CDialogDarkModeSupport::HandleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, 
 
 	case WM_THEMECHANGED:
 	case WM_SYSCOLORCHANGE:
+		// SetWindowTheme() sends WM_THEMECHANGED to the window it is called for.
+		if (m_fApplyingTheme)
+			break;
 		UpdateColors();
 		InitializeControls(hwnd);
 		Redraw(hwnd);
@@ -497,8 +501,10 @@ void CDialogDarkModeSupport::UpdateColors()
 
 void CDialogDarkModeSupport::InitializeControls(HWND hwnd)
 {
+	m_fApplyingTheme = true;
 	SetControlDarkTheme(hwnd, m_fDarkMode);
 	::EnumChildWindows(hwnd, InitializeControlsProc, reinterpret_cast<LPARAM>(this));
+	m_fApplyingTheme = false;
 }
 
 LRESULT CDialogDarkModeSupport::HandleCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam) const
