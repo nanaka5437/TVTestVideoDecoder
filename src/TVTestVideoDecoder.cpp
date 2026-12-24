@@ -1909,10 +1909,16 @@ HRESULT CTVTestVideoDecoder::PropertyBag2_Read(
 
 	for (ULONG i = 0; i < cProperties; i++) {
 		const PROPBAG2 &Prop = pPropBag[i];
-		VARIANT &Var = pvarValue[i];
+		// The caller passes uninitialized memory, which must not be converted
+		// or released as if it held a value.
+		VARIANT Var = {};
 
 		Var.vt = Prop.vt;
 		phrError[i] = PropertyBag_Read(Prop.pstrName, &Var, nullptr);
+		if (FAILED(phrError[i])) {
+			Var.vt = VT_EMPTY;
+		}
+		pvarValue[i] = Var;
 	}
 
 	return S_OK;
