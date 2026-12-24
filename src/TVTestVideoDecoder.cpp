@@ -322,6 +322,52 @@ HRESULT CTVTestVideoDecoder::InitDecode(bool fPutSequenceHeader)
 	return S_OK;
 }
 
+HRESULT CTVTestVideoDecoder::UpdateFrameFormat()
+{
+	const mpeg2_sequence_t *pSequence = m_pDecoder->GetMpeg2Info()->sequence;
+	int Width = pSequence->picture_width;
+	int Height = pSequence->picture_height;
+
+	if (m_fCrop1088To1080 && Height == 1088) {
+		Height = 1080;
+	}
+	if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
+		if (Width <= 0 || Height <= 0 || (Width & 1) || (Height & 1)) {
+			DBG_ERROR(TEXT("Unsupported frame size %d x %d"), Width, Height);
+			return VFW_E_INVALIDMEDIATYPE;
+		}
+		const bool fD3D11 = dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder) != nullptr;
+		if (!m_FrameBuffer.Allocate(Width, Height, fD3D11 ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420)) {
+			return E_OUTOFMEMORY;
+		}
+	}
+
+	m_pDecoder->GetAspectRatio(&m_FrameBuffer.m_AspectX, &m_FrameBuffer.m_AspectY);
+
+	return S_OK;
+}
+
+// Returns S_FALSE if the decoder was replaced and has no data yet.
+HRESULT CTVTestVideoDecoder::ReconnectDXVA2Output()
+{
+	HRESULT hr = ReconnectOutput(
+		m_FrameBuffer.m_Width, m_FrameBuffer.m_Height,
+		m_FrameBuffer.m_AspectX, m_FrameBuffer.m_AspectY,
+		false, false, m_AvgTimePerFrame, true);
+	if (FAILED(hr)) {
+		DBG_ERROR(TEXT("ReconnectOutput() failed (%x)"), hr);
+		return hr;
+	}
+
+	if (!m_pDecoder) {
+		// OnDXVA2SurfaceCreated could not create a decoder for the new size.
+		hr = InitDecode(false);
+		return FAILED(hr) ? hr : S_FALSE;
+	}
+
+	return S_OK;
+}
+
 HRESULT CTVTestVideoDecoder::FlushFrameQueue()
 {
 	CMpeg2DecoderD3D11 *pD3D11Decoder = dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder);
@@ -663,6 +709,22 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					}
 				}
 			}
+
+			if (m_fDXVAOutput
+					&& pInfo->sequence->width == pInfo->sequence->chroma_width * 2
+					&& pInfo->sequence->height == pInfo->sequence->chroma_height * 2) {
+				CMpeg2DecoderDXVA2 *pDXVADecoder = dynamic_cast<CMpeg2DecoderDXVA2 *>(m_pDecoder);
+
+				// The first picture is decoded before anything is displayed, so its
+				// surface already has to fit the new sequence.
+				if (pDXVADecoder && !pDXVADecoder->IsDeviceLost()
+						&& SUCCEEDED(UpdateFrameFormat())) {
+					hr = ReconnectDXVA2Output();
+					if (hr != S_OK) {
+						return hr;
+					}
+				}
+			}
 			break;
 
 		case STATE_PICTURE:
@@ -713,23 +775,10 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 				CMpeg2DecoderD3D11 *pD3D11Decoder = dynamic_cast<CMpeg2DecoderD3D11 *>(m_pDecoder);
 
 				if (picture) {
-					int Width = pInfo->sequence->picture_width;
-					int Height = pInfo->sequence->picture_height;
-
-					if (m_fCrop1088To1080 && Height == 1088) {
-						Height = 1080;
+					hr = UpdateFrameFormat();
+					if (FAILED(hr)) {
+						return hr;
 					}
-					if (m_FrameBuffer.m_Width != Width || m_FrameBuffer.m_Height != Height) {
-						if (Width <= 0 || Height <= 0 || (Width & 1) || (Height & 1)) {
-							DBG_ERROR(TEXT("Unsupported frame size %d x %d"), Width, Height);
-							return VFW_E_INVALIDMEDIATYPE;
-						}
-						if (!m_FrameBuffer.Allocate(Width, Height, pD3D11Decoder != nullptr ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_I420)) {
-							return E_OUTOFMEMORY;
-						}
-					}
-
-					m_pDecoder->GetAspectRatio(&m_FrameBuffer.m_AspectX, &m_FrameBuffer.m_AspectY);
 
 					m_FrameBuffer.m_rtStart = m_pDecoder->GetPictureStatus(picture).rtStart;
 					if (m_FrameBuffer.m_rtStart < 0) {
@@ -760,12 +809,8 @@ HRESULT CTVTestVideoDecoder::Transform(IMediaSample *pIn)
 					}
 
 					if (picture) {
-						hr = ReconnectOutput(
-							m_FrameBuffer.m_Width, m_FrameBuffer.m_Height,
-							m_FrameBuffer.m_AspectX, m_FrameBuffer.m_AspectY,
-							false, false, m_AvgTimePerFrame, true);
-						if (FAILED(hr)) {
-							DBG_ERROR(TEXT("ReconnectOutput() failed (%x)"), hr);
+						hr = ReconnectDXVA2Output();
+						if (hr != S_OK) {
 							return hr;
 						}
 					}

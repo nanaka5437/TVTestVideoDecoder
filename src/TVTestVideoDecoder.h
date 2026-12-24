@@ -212,6 +212,8 @@ private:
 	void SetFrameStatus();
 	void SetTypeSpecificFlags(IMediaSample *pSample, uint32_t FrameFlags);
 	HRESULT InitDecode(bool fPutSequenceHeader);
+	HRESULT UpdateFrameFormat();
+	HRESULT ReconnectDXVA2Output();
 	HRESULT FlushFrameQueue();
 	void ClearFrameQueue();
 
