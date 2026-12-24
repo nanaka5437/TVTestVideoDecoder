@@ -45,7 +45,7 @@ public:
 	bool IsDecoderCreated() const { return !!m_VideoDecoder; }
 	HRESULT RecreateDecoder();
 	void ResetDecoding();
-	HRESULT DecodeFrame(IMediaSample **ppSample);
+	HRESULT DecodeFrame(IMediaSample **ppSample, bool fDisplayOnly = false);
 	D3DFORMAT GetSurfaceFormat() const { return m_SurfaceFormat; }
 	bool IsDeviceLost() const { return m_fDeviceLost; }
 	const D3DADAPTER_IDENTIFIER9 &GetAdapterIdentifier() const { return m_AdapterIdentifier; }

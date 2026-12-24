@@ -412,13 +412,14 @@ void CMpeg2DecoderD3D11::ResetDecoding()
 	m_DecodeSampleIndex = -1;
 }
 
-HRESULT CMpeg2DecoderD3D11::DecodeFrame(CFrameBuffer *pFrameBuffer)
+HRESULT CMpeg2DecoderD3D11::DecodeFrame(CFrameBuffer *pFrameBuffer, bool fDisplayOnly)
 {
 	if (!m_pDec || !m_VideoDecoder) {
 		return E_UNEXPECTED;
 	}
 
-	if (m_pDec->picture->flags & PIC_FLAG_SKIP) {
+	// Sequence ends expose the delayed picture without supplying new slices.
+	if (fDisplayOnly || (m_pDec->picture->flags & PIC_FLAG_SKIP)) {
 		return GetDisplayFrame(pFrameBuffer);
 	}
 
