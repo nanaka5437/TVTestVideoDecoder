@@ -572,6 +572,8 @@ HRESULT CTVTestVideoDecoder::OnDXVA2DeviceHandleOpened()
 		if (FAILED(hr)) {
 			SafeDelete(m_pDecoder);
 			m_fDXVAConnect = false;
+			// Connect as if the renderer did not support DXVA2.
+			return hr;
 		}
 	}
 
