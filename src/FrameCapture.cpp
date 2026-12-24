@@ -25,7 +25,7 @@
 
 CFrameCapture::CFrameCapture()
 	: m_pFrameCapture(nullptr)
-	, m_MatrixCoefficients(0xFF)
+	, m_MatrixCoefficients(-1)
 {
 }
 
