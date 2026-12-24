@@ -75,34 +75,16 @@ HRESULT CD3D11Allocator::Alloc()
 			TEXT("Create D3D11 textures : %d %d x [%d x %d]"),
 			TextureDesc.Format, m_lCount, TextureDesc.Width, TextureDesc.Height);
 
-		uint8_t *pInitialData = nullptr;
-		std::vector<D3D11_SUBRESOURCE_DATA> InitialData;
-		if (TextureDesc.Format == DXGI_FORMAT_NV12) {
-			const UINT PlaneSize = TextureSize.cx * TextureSize.cy;
-			pInitialData = static_cast<uint8_t *>(::HeapAlloc(::GetProcessHeap(), 0, PlaneSize + PlaneSize / 2));
-			if (pInitialData) {
-				::FillMemory(pInitialData, PlaneSize, 16);
-				::FillMemory(pInitialData + PlaneSize, PlaneSize / 2, 128);
-
-				InitialData.resize(TextureDesc.ArraySize);
-				for (D3D11_SUBRESOURCE_DATA &Data : InitialData) {
-					Data.pSysMem = pInitialData;
-					Data.SysMemPitch = TextureSize.cx;
-					Data.SysMemSlicePitch = PlaneSize + PlaneSize / 2;
-				}
-			}
-		}
-
+		// Do not pass initial data here. When the textures are created again on the same
+		// device, an NVIDIA driver (621.47) faults while uploading it and the device is lost.
 		ID3D11Texture2D *pTexture = nullptr;
-		hr = pDevice->CreateTexture2D(&TextureDesc, pInitialData ? &InitialData[0] : nullptr, &pTexture);
-
-		if (pInitialData)
-			::HeapFree(::GetProcessHeap(), 0, pInitialData);
+		hr = pDevice->CreateTexture2D(&TextureDesc, nullptr, &pTexture);
 
 		if (FAILED(hr)) {
 			DBG_ERROR(TEXT("ID3D11Device::CreateTexture2D() failed (%x)"), hr);
 		} else {
 			m_Texture.Attach(pTexture);
+			FillTextures(TextureDesc);
 
 			ID3D11VideoDevice *pVideoDevice = nullptr;
 			hr = pDevice->QueryInterface(IID_PPV_ARGS(&pVideoDevice));
@@ -175,6 +157,48 @@ void CD3D11Allocator::Free()
 
 	m_TextureWidth = 0;
 	m_TextureHeight = 0;
+}
+
+// Fill the textures with black, because missing parts of a picture may expose them.
+// If this fails the textures are still usable, only their first content is undefined.
+void CD3D11Allocator::FillTextures(const D3D11_TEXTURE2D_DESC &TextureDesc)
+{
+	if (TextureDesc.Format != DXGI_FORMAT_NV12)
+		return;
+
+	D3D11_TEXTURE2D_DESC StagingDesc = TextureDesc;
+
+	StagingDesc.ArraySize = 1;
+	StagingDesc.Usage = D3D11_USAGE_STAGING;
+	StagingDesc.BindFlags = 0;
+	StagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+	ID3D11Texture2D *pStagingTexture = nullptr;
+	HRESULT hr = m_pDecoder->m_Device->CreateTexture2D(&StagingDesc, nullptr, &pStagingTexture);
+	if (FAILED(hr)) {
+		DBG_ERROR(TEXT("ID3D11Device::CreateTexture2D() failed (%x)"), hr);
+		return;
+	}
+
+	ID3D11DeviceContext *pDeviceContext = m_pDecoder->m_DeviceContext.Get();
+	D3D11_MAPPED_SUBRESOURCE Mapped;
+	hr = pDeviceContext->Map(pStagingTexture, 0, D3D11_MAP_WRITE, 0, &Mapped);
+	if (FAILED(hr)) {
+		DBG_ERROR(TEXT("ID3D11DeviceContext::Map() failed (%x)"), hr);
+	} else {
+		uint8_t *pData = static_cast<uint8_t *>(Mapped.pData);
+		const size_t PlaneSize = static_cast<size_t>(Mapped.RowPitch) * StagingDesc.Height;
+
+		::FillMemory(pData, PlaneSize, 16);
+		::FillMemory(pData + PlaneSize, PlaneSize / 2, 128);
+		pDeviceContext->Unmap(pStagingTexture, 0);
+
+		for (UINT i = 0; i < TextureDesc.ArraySize; i++) {
+			pDeviceContext->CopySubresourceRegion(m_Texture.Get(), i, 0, 0, 0, pStagingTexture, 0, nullptr);
+		}
+	}
+
+	pStagingTexture->Release();
 }
 
 

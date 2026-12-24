@@ -21,7 +21,6 @@
 
 #include <d3d11.h>
 #include <dxgi.h>
-#include <vector>
 #include "COMUtil.h"
 
 
@@ -48,6 +47,8 @@ private:
 	COMPointer<ID3D11Texture2D> m_Texture;
 	int m_TextureWidth;
 	int m_TextureHeight;
+
+	void FillTextures(const D3D11_TEXTURE2D_DESC &TextureDesc);
 };
 
 MIDL_INTERFACE("C5E90A78-5938-4E4A-BB36-0FF5D6E213B5")
