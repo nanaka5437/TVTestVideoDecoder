@@ -436,10 +436,16 @@ HRESULT CMpeg2DecoderD3D11::DecodeFrame(CFrameBuffer *pFrameBuffer)
 				&& (SeqWidth != m_DecoderWidth || SeqHeight != m_DecoderHeight)) {
 			DBG_TRACE(TEXT("Video size changed (%d x %d -> %d x %d), recreating D3D11 decoder"),
 					  m_DecoderWidth, m_DecoderHeight, SeqWidth, SeqHeight);
+			// ResetDecoding clears the counters, but the collected slices belong
+			// to the new sequence and are still needed for this picture.
+			const auto SliceCount = m_SliceCount;
+			const auto SliceDataSize = m_SliceDataSize;
 			const HRESULT hr = CreateDecoder();
 			if (FAILED(hr)) {
 				return hr;
 			}
+			m_SliceCount = SliceCount;
+			m_SliceDataSize = SliceDataSize;
 		}
 	}
 
