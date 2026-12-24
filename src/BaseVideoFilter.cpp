@@ -325,7 +325,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(
 	}
 #endif
 
-	if (m_fDXVAConnect) {
+	if (m_fDXVAOutput) {
 		hr = m_pOutput->SetMediaType(&mt);
 		m_fAttachMediaType = true;
 
@@ -453,6 +453,15 @@ HRESULT CBaseVideoFilter::RecommitAllocator()
 		if (m_DXVA2Allocator->IsDecommitInProgress()) {
 			m_pOutput->GetConnected()->BeginFlush();
 			m_pOutput->GetConnected()->EndFlush();
+
+			// EVR releases its last samples on another thread. Committing before
+			// that would keep the old surfaces and never create the decoder again.
+			for (int Timeout = 500; Timeout > 0 && m_DXVA2Allocator->IsDecommitInProgress(); Timeout -= 10) {
+				::Sleep(10);
+			}
+			if (m_DXVA2Allocator->IsDecommitInProgress()) {
+				DBG_ERROR(TEXT("DXVA2 surfaces are still in use"));
+			}
 		}
 		if (m_D3D9DeviceManager && m_hDXVADevice) {
 			hr = m_DXVA2Allocator->Commit();
