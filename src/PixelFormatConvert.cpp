@@ -595,7 +595,7 @@ bool PixelCopyI422ToRGB(
 	uint8_t * restrict pDstRow = pDst;
 
 #ifdef TVTVIDEODEC_SSE2_SUPPORT
-	if (((DstPlanes == 4 && IsSSE2Enabled())
+	if (Width % 8 == 0 && ((DstPlanes == 4 && IsSSE2Enabled())
 #ifdef TVTVIDEODEC_SSSE3_SUPPORT
 			|| (DstPlanes == 3 && IsSSSE3Enabled())
 #endif
@@ -623,8 +623,8 @@ bool PixelCopyI422ToRGB(
 				__m128i y0, u0, v0;
 
 				y0 = _mm_loadl_epi64((const __m128i*)(py + x));
-				u0 = _mm_loadl_epi64((const __m128i*)(pu + (x >> 1)));
-				v0 = _mm_loadl_epi64((const __m128i*)(pv + (x >> 1)));
+				u0 = _mm_loadu_si32(pu + (x >> 1));
+				v0 = _mm_loadu_si32(pv + (x >> 1));
 				y0 = _mm_unpacklo_epi8(y0, Zero);
 				u0 = _mm_unpacklo_epi8(u0, Zero);
 				v0 = _mm_unpacklo_epi8(v0, Zero);
